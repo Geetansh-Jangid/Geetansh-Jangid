@@ -21,19 +21,4 @@ const logbook = defineCollection({
   }),
 });
 
-const observations = defineCollection({
-  loader: glob({
-    pattern: '**/*.{md,mdx}',
-    base: './content/observations',
-    generateId: ({ entry }) => entry.replace(/\/index\.(md|mdx)$/, '').replace(/\.(md|mdx)$/, ''),
-  }),
-  schema: z.object({
-    title: z.string().optional(),
-    description: z.string(),
-    date: z.coerce.date(),
-    category: z.string().default('observations'),
-    draft: z.boolean().default(false),
-  }),
-});
-
-export const collections = { logbook, observations };
+export const collections = { logbook };

@@ -2,18 +2,19 @@
 import "../styles/global.css";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
-import MediaLightbox from "../components/MediaLightbox.astro";
 import ThemeManager from "../components/ThemeManager.astro";
 import { withBase } from "../utils/site";
 
 interface Props {
   title?: string;
   description?: string;
+  loadMonoFont?: boolean;
 }
 
 const {
   title = "geetansh jangid — portfolio",
-  description = "developer & researcher building ai systems, bots, and small tools."
+  description = "i love computers. and everything around them.",
+  loadMonoFont = false,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -66,21 +67,25 @@ const personSchema = {
     <link rel="preload" href="/fonts/uncut/woff2/UncutSans-Medium.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/uncut/woff2/UncutSans-Semibold.woff2" as="font" type="font/woff2" crossorigin />
 
-    <!-- JetBrains Mono preconnect and asynchronous font stylesheet for code -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
+    {loadMonoFont && (
+      <>
+        <!-- JetBrains Mono preconnect and asynchronous font stylesheet for code -->
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+          media="print"
+          onload="this.media='all'"
+        />
+        <noscript>
+          <link
+            href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+            rel="stylesheet"
+          />
+        </noscript>
+      </>
+    )}
 
     <ThemeManager />
     <script type="application/ld+json" set:html={JSON.stringify(personSchema)} />
@@ -97,7 +102,6 @@ const personSchema = {
       <Footer />
     </div>
 
-    <MediaLightbox />
     <div
       id="theme-toast"
       role="status"
@@ -110,6 +114,6 @@ const personSchema = {
     <script is:inline>
       window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     </script>
-    <script is:inline src="/_vercel/insights/script.js"></script>
+    <script is:inline defer src="/_vercel/insights/script.js"></script>
   </body>
 </html>

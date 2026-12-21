@@ -1,10 +1,84 @@
-<section id="skills" class="section-block" hidden>
-  <h2>skills</h2>
-  <div class="skills-dock">
-    <div id="skills-nav" class="skills-nav" role="tablist" aria-label="Skills"></div>
-    <div id="skill-panel" class="skill-panel" role="tabpanel" aria-live="polite">
-      <p id="skill-desc" class="skill-desc"></p>
-      <p id="skill-tags" class="skill-tags"></p>
+---
+import type { PortfolioSkill } from '../utils/portfolio';
+
+interface Props {
+  skills: PortfolioSkill[];
+}
+
+const { skills } = Astro.props;
+const initial = skills[0];
+---
+
+{skills.length > 0 && initial && (
+  <section id="skills" class="section-block">
+    <h2>skills</h2>
+    <div class="skills-dock">
+      <div id="skills-nav" class="skills-nav" role="tablist" aria-label="Skills">
+        {skills.map((skill, index) => (
+          <button
+            type="button"
+            role="tab"
+            id={`skill-tab-${index}`}
+            class={index === 0 ? 'skill-tab active' : 'skill-tab'}
+            data-index={index}
+            data-desc={skill.description}
+            data-tags={skill.tags}
+            aria-selected={index === 0 ? 'true' : 'false'}
+            aria-controls="skill-panel"
+            tabindex={index === 0 ? '0' : '-1'}
+          >
+            {skill.name}
+          </button>
+        ))}
+      </div>
+      <div id="skill-panel" class="skill-panel" role="tabpanel" aria-labelledby="skill-tab-0" aria-live="polite">
+        <p id="skill-desc" class="skill-desc">{initial.description}</p>
+        <p id="skill-tags" class="skill-tags">{initial.tags}</p>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
+)}
+
+<script>
+  const nav = document.getElementById('skills-nav');
+  const panel = document.getElementById('skill-panel');
+  const desc = document.getElementById('skill-desc');
+  const tags = document.getElementById('skill-tags');
+
+  if (nav && panel && desc && tags) {
+    const tabs = Array.from(nav.querySelectorAll<HTMLButtonElement>('.skill-tab'));
+
+    const selectSkill = (index: number, focus = false) => {
+      const target = tabs[index];
+      if (!target) return;
+
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', String(active));
+        tab.setAttribute('tabindex', active ? '0' : '-1');
+      });
+
+      panel.setAttribute('aria-labelledby', `skill-tab-${index}`);
+      desc.textContent = target.dataset.desc || '';
+      tags.textContent = target.dataset.tags || '';
+      if (focus) target.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectSkill(index));
+      tab.addEventListener('keydown', (event) => {
+        let next: number | null = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+
+        if (next !== null) {
+          event.preventDefault();
+          selectSkill(next, true);
+        }
+      });
+    });
+  }
+</script>

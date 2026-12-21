@@ -91,6 +91,44 @@
     }
   }
 
+  async function copyText(text: string): Promise<boolean> {
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to legacy textarea copy.
+      }
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '0';
+    textarea.style.left = '0';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+
+    const selection = document.getSelection();
+    const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+    document.body.appendChild(textarea);
+    try {
+      textarea.select();
+      textarea.setSelectionRange(0, text.length);
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      textarea.remove();
+      if (selection && savedRange) {
+        selection.removeAllRanges();
+        selection.addRange(savedRange);
+      }
+    }
+  }
+
   function setupEnhancements() {
     // 1. Mermaid rendering
     renderMermaidDiagrams();
@@ -113,15 +151,15 @@
       button.type = 'button';
       button.textContent = 'Copy';
 
+      let resetTimer: ReturnType<typeof setTimeout> | null = null;
       button.addEventListener('click', async () => {
-        const code = pre.querySelector('code')?.textContent || '';
-        try {
-          await navigator.clipboard.writeText(code);
-          button.textContent = 'Copied';
-          setTimeout(() => (button.textContent = 'Copy'), 1400);
-        } catch {
-          button.textContent = 'Unavailable';
-        }
+        const code = pre.querySelector('code')?.textContent ?? '';
+        const copied = await copyText(code);
+        button.textContent = copied ? 'Copied' : 'Unavailable';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          button.textContent = 'Copy';
+        }, 1400);
       });
 
       pre.append(button);
@@ -140,7 +178,7 @@
           if (target.closest('a')) return;
           const url = `${location.origin}${location.pathname}#${heading.id}`;
           history.replaceState(null, '', `#${heading.id}`);
-          navigator.clipboard?.writeText(url).catch(() => {});
+          void copyText(url);
         });
       });
   }

@@ -1,7 +1,7 @@
 export const SITE_TITLE = "logbook";
 export const AUTHOR = "Geetansh Jangid";
 export const DESCRIPTION =
-  "notes, research, and technical observations by geetansh jangid.";
+  "notes and research by geetansh jangid.";
 
 /** Normalized base path that always ends with a single slash. */
 export const BASE_PATH = `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/`;
@@ -52,9 +52,6 @@ export function getCategoryColor(category?: string): string {
       return 'bg-blue-300';
     case 'opensource':
       return 'bg-orange-400';
-    case 'thoughts':
-    case 'observations':
-      return 'bg-red-400';
     case 'tools':
       return 'bg-cyan-300';
     case 'work':

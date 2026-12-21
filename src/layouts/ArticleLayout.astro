@@ -2,6 +2,7 @@
 import BaseLayout from './BaseLayout.astro';
 import ReadingProgress from '../components/ReadingProgress.astro';
 import ArticleEnhancements from '../components/ArticleEnhancements.astro';
+import MediaLightbox from '../components/MediaLightbox.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import type { CollectionEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
@@ -15,20 +16,23 @@ interface Props {
 const { entry } = Astro.props;
 const { data, body } = entry;
 const minutes = readingTime(body ?? '');
+const hasMath = /\$\$|\$[^\s$](?:[^$]*[^\s$])?\$/.test(body ?? '');
 ---
 
-<BaseLayout title={data.title} description={data.description}>
+<BaseLayout title={data.title} description={data.description} loadMonoFont={true}>
   <Fragment slot="head">
     <meta property="og:type" content="article" />
     <meta property="og:title" content={data.title} />
     <meta property="og:description" content={data.description} />
     <meta property="article:published_time" content={data.date.toISOString()} />
     {data.updated && <meta property="article:modified_time" content={data.updated.toISOString()} />}
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
-      crossorigin="anonymous"
-    />
+    {hasMath && (
+      <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+        crossorigin="anonymous"
+      />
+    )}
   </Fragment>
   <ReadingProgress />
 
@@ -77,4 +81,5 @@ const minutes = readingTime(body ?? '');
   </article>
 
   <ArticleEnhancements />
+  <MediaLightbox />
 </BaseLayout>

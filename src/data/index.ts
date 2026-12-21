@@ -1,6 +1,6 @@
 export const SITE_TITLE = "logbook";
 export const SITE_DESCRIPTION =
-  "notes, research, and technical observations by geetansh jangid.";
+  "notes and research by geetansh jangid.";
 export const SITE_URL = "https://geetansh.tech";
 export const AUTHOR_NAME = "Geetansh Jangid";
 export const AUTHOR_JOB_TITLE = "developer, researcher";
@@ -20,10 +20,6 @@ export const menuItems: MenuItem[] = [
   {
     label: "logbook",
     url: "/logbook/",
-  },
-  {
-    label: "observations",
-    url: "/observations/",
   },
 ];
 

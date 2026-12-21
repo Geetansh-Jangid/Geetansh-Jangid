@@ -1,82 +1,52 @@
 ---
-import { THEME_PALETTES } from '../data/themes';
-
-const serializedPalettes = JSON.stringify(THEME_PALETTES);
 ---
 
 <style id="theme-palette-styles" is:inline></style>
 
-<script is:inline define:vars={{ serializedPalettes }}>
+<script is:inline>
   (function () {
-    const palettes = JSON.parse(serializedPalettes);
-    window.__PALETTES__ = palettes;
+    const savedMode = localStorage.getItem('theme-mode') || localStorage.getItem('theme');
+    const mode =
+      savedMode === 'light' || savedMode === 'dark'
+        ? savedMode
+        : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark';
 
-    // Helper to generate CSS rules for a palette
-    function generateCss(palette) {
-      if (!palette) return '';
-      const darkVars = Object.entries(palette.dark)
-        .map(([k, v]) => `  ${k}: ${v};`)
-        .join('\n');
-      const lightVars = Object.entries(palette.light)
-        .map(([k, v]) => `  ${k}: ${v};`)
-        .join('\n');
+    const root = document.documentElement;
+    root.classList.toggle('light', mode === 'light');
+    root.classList.toggle('dark', mode === 'dark');
+    root.dataset.theme = mode;
 
-      return `html.dark {\n${darkVars}\n}\nhtml.light {\n${lightVars}\n}`;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.setAttribute('content', mode === 'light' ? '#F7F7F4' : '#14120B');
     }
 
-    // Determine dark / light mode preference
-    function resolveMode() {
-      const savedMode = localStorage.getItem('theme-mode') || localStorage.getItem('theme');
-      if (savedMode === 'light' || savedMode === 'dark') {
-        return savedMode;
+    const savedPaletteName = localStorage.getItem('theme-palette');
+    const savedPaletteCss = localStorage.getItem('theme-palette-css');
+    if (savedPaletteName && savedPaletteName !== 'Cursor' && savedPaletteCss) {
+      let styleTag = document.getElementById('theme-palette-styles');
+      if (!styleTag) {
+        styleTag = document.createElement('style');
+        styleTag.id = 'theme-palette-styles';
+        document.head.appendChild(styleTag);
       }
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-        return 'light';
-      }
-      return 'dark'; // Dark is default
-    }
-
-    // Apply color mode class
-    const mode = resolveMode();
-    if (mode === 'light') {
-      document.documentElement.classList.add('light');
-      document.documentElement.classList.remove('dark');
+      styleTag.textContent = savedPaletteCss;
+      root.dataset.palette = savedPaletteName;
     } else {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
+      root.dataset.palette = 'Cursor';
     }
-    document.documentElement.dataset.theme = mode;
 
-    // Apply palette CSS
-    const savedPaletteName = localStorage.getItem('theme-palette') || 'Cursor';
-    const activePalette = palettes.find((p) => p.name.toLowerCase() === savedPaletteName.toLowerCase()) || palettes[0];
-    
-    let styleTag = document.getElementById('theme-palette-styles');
-    if (!styleTag) {
-      styleTag = document.createElement('style');
-      styleTag.id = 'theme-palette-styles';
-      document.head.appendChild(styleTag);
-    }
-    // Only inject override if not default Cursor or to ensure variables match
-    styleTag.textContent = generateCss(activePalette);
-    document.documentElement.dataset.palette = activePalette.name;
-
-    // Watch for system dark / light preference changes
     if (window.matchMedia) {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       const handleMediaChange = (e) => {
-        // Only automatically follow system preference if user hasn't explicitly locked a mode
         const explicitMode = localStorage.getItem('theme-mode') || localStorage.getItem('theme');
         if (!explicitMode) {
           const newMode = e.matches ? 'dark' : 'light';
-          if (newMode === 'light') {
-            document.documentElement.classList.add('light');
-            document.documentElement.classList.remove('dark');
-          } else {
-            document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('light');
-          }
-          document.documentElement.dataset.theme = newMode;
+          root.classList.toggle('light', newMode === 'light');
+          root.classList.toggle('dark', newMode === 'dark');
+          root.dataset.theme = newMode;
           window.dispatchEvent(new CustomEvent('theme-change', { detail: { mode: newMode } }));
         }
       };
@@ -88,9 +58,8 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
 </script>
 
 <script>
-  import { THEME_PALETTES, getPaletteCss } from '../data/themes';
-
-  let toastTimer: any = null;
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let gesturesBound = false;
 
   function showToast(message: string) {
     const toast = document.getElementById('theme-toast');
@@ -103,21 +72,41 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
     }, 1500);
   }
 
-  function applyPalette(paletteName: string, showNotification = true) {
+  async function applyPalette(paletteName: string, showNotification = true) {
+    const styleTag = document.getElementById('theme-palette-styles') || (() => {
+      const el = document.createElement('style');
+      el.id = 'theme-palette-styles';
+      document.head.appendChild(el);
+      return el;
+    })();
+
+    if (paletteName.toLowerCase() === 'cursor') {
+      styleTag.textContent = '';
+      document.documentElement.dataset.palette = 'Cursor';
+      localStorage.removeItem('theme-palette');
+      localStorage.removeItem('theme-palette-css');
+      if (showNotification) showToast('theme: cursor');
+      window.dispatchEvent(
+        new CustomEvent('theme-change', {
+          detail: {
+            palette: 'Cursor',
+            mode: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+          },
+        })
+      );
+      return;
+    }
+
+    const { THEME_PALETTES, getPaletteCss } = await import('../data/themes');
     const palette =
       THEME_PALETTES.find((p) => p.name.toLowerCase() === paletteName.toLowerCase()) ||
       THEME_PALETTES[0];
+    const css = getPaletteCss(palette);
 
-    let styleTag = document.getElementById('theme-palette-styles');
-    if (!styleTag) {
-      styleTag = document.createElement('style');
-      styleTag.id = 'theme-palette-styles';
-      document.head.appendChild(styleTag);
-    }
-
-    styleTag.textContent = getPaletteCss(palette);
+    styleTag.textContent = css;
     document.documentElement.dataset.palette = palette.name;
     localStorage.setItem('theme-palette', palette.name);
+    localStorage.setItem('theme-palette-css', css);
 
     if (showNotification) {
       showToast(`theme: ${palette.name.toLowerCase()}`);
@@ -133,37 +122,28 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
     );
   }
 
-  function cycleToNextPalette() {
+  async function cycleToNextPalette() {
+    const { THEME_PALETTES } = await import('../data/themes');
     const currentName = localStorage.getItem('theme-palette') || 'Cursor';
     const currentIndex = THEME_PALETTES.findIndex(
       (p) => p.name.toLowerCase() === currentName.toLowerCase()
     );
     const nextIndex = (currentIndex + 1) % THEME_PALETTES.length;
-    const nextPalette = THEME_PALETTES[nextIndex];
-    applyPalette(nextPalette.name, true);
+    await applyPalette(THEME_PALETTES[nextIndex].name, true);
   }
 
   function resetToOriginalTheme() {
-    // 1. Reset palette back to Cursor (the original theme)
-    applyPalette('Cursor', false);
-    localStorage.removeItem('theme-palette');
-
-    // 2. Clear manual dark/light toggle so the website follows the browser dark/light theme
+    void applyPalette('Cursor', false);
     localStorage.removeItem('theme-mode');
     localStorage.removeItem('theme');
 
-    let browserMode = 'dark';
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      browserMode = 'light';
-    }
+    const browserMode =
+      window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+        ? 'light'
+        : 'dark';
 
-    if (browserMode === 'light') {
-      document.documentElement.classList.add('light');
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-    }
+    document.documentElement.classList.toggle('light', browserMode === 'light');
+    document.documentElement.classList.toggle('dark', browserMode === 'dark');
     document.documentElement.dataset.theme = browserMode;
 
     if (navigator.vibrate) {
@@ -176,26 +156,25 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
 
     window.dispatchEvent(
       new CustomEvent('theme-change', {
-        detail: {
-          palette: 'Cursor',
-          mode: browserMode,
-        },
+        detail: { palette: 'Cursor', mode: browserMode },
       })
     );
   }
 
   function setupThemeGestures() {
+    if (gesturesBound) return;
+    gesturesBound = true;
+
     let tapCount = 0;
     let lastTapTime = 0;
-    let holdTimer: any = null;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
     let isHolding = false;
     let startX = 0;
     let startY = 0;
 
     function isTargetWordElement(target: EventTarget | null): boolean {
       if (!(target instanceof HTMLElement)) return false;
-      
-      // Match explicit triggers or titles across all three sections
+
       const candidate = target.closest(
         '[data-theme-trigger], #site-title, .type-page-title, h1, h2, h3, header nav a'
       );
@@ -205,18 +184,15 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
       return (
         text.includes('geetansh') ||
         text.includes('logbook') ||
-        text.includes('observations') ||
         candidate.id === 'site-title' ||
         candidate.hasAttribute('data-theme-trigger')
       );
     }
 
-    // Tap handling (click / pointerup)
     document.addEventListener('click', (e) => {
       if (!isTargetWordElement(e.target)) return;
 
       if (isHolding) {
-        // Long press was just triggered, ignore click & prevent navigation if on link
         isHolding = false;
         e.preventDefault();
         e.stopPropagation();
@@ -224,34 +200,23 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
       }
 
       const now = Date.now();
-      if (now - lastTapTime < 450) {
-        tapCount++;
-      } else {
-        tapCount = 1;
-      }
+      tapCount = now - lastTapTime < 450 ? tapCount + 1 : 1;
       lastTapTime = now;
 
       if (tapCount >= 4) {
         e.preventDefault();
         e.stopPropagation();
         tapCount = 0;
-        cycleToNextPalette();
+        void cycleToNextPalette();
       }
     });
 
-    // Touch and hold / Long press handling
-    function onPointerDown(e: PointerEvent | TouchEvent) {
-      const target = e.target;
-      if (!isTargetWordElement(target)) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!isTargetWordElement(e.target)) return;
 
       isHolding = false;
-      if ('clientX' in e) {
-        startX = e.clientX;
-        startY = e.clientY;
-      } else if (e.touches && e.touches[0]) {
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-      }
+      startX = e.clientX;
+      startY = e.clientY;
 
       if (holdTimer) clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
@@ -267,19 +232,9 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
       }
     }
 
-    function onPointerMove(e: PointerEvent | TouchEvent) {
+    function onPointerMove(e: PointerEvent) {
       if (!holdTimer) return;
-      let curX = 0;
-      let curY = 0;
-      if ('clientX' in e) {
-        curX = e.clientX;
-        curY = e.clientY;
-      } else if (e.touches && e.touches[0]) {
-        curX = e.touches[0].clientX;
-        curY = e.touches[0].clientY;
-      }
-      const dist = Math.hypot(curX - startX, curY - startY);
-      if (dist > 10) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
         cancelHold();
       }
     }
@@ -288,11 +243,6 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
     window.addEventListener('pointerup', cancelHold, { passive: true });
     window.addEventListener('pointercancel', cancelHold, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-
-    window.addEventListener('touchstart', onPointerDown, { passive: true });
-    window.addEventListener('touchend', cancelHold, { passive: true });
-    window.addEventListener('touchcancel', cancelHold, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
 
     document.addEventListener('contextmenu', (e) => {
       if (isHolding && isTargetWordElement(e.target)) {
@@ -304,16 +254,15 @@ const serializedPalettes = JSON.stringify(THEME_PALETTES);
   setupThemeGestures();
   document.addEventListener('astro:after-swap', setupThemeGestures);
 
-  // Synchronize theme across multiple open tabs/windows
   window.addEventListener('storage', (e) => {
     if (e.key === 'theme' || e.key === 'theme-mode') {
-      const newMode = (e.newValue === 'light' || e.newValue === 'dark') ? e.newValue : 'dark';
+      const newMode = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'dark';
       document.documentElement.classList.toggle('light', newMode === 'light');
       document.documentElement.classList.toggle('dark', newMode === 'dark');
       document.documentElement.dataset.theme = newMode;
       window.dispatchEvent(new CustomEvent('theme-change', { detail: { theme: newMode, mode: newMode } }));
     } else if (e.key === 'theme-palette' && e.newValue) {
-      applyPalette(e.newValue, false);
+      void applyPalette(e.newValue, false);
     }
   });
 </script>

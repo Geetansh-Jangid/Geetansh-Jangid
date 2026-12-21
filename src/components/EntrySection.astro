@@ -1,14 +1,72 @@
 ---
+import type { PortfolioEntry } from '../utils/portfolio';
+
 interface Props {
   id: string;
   title: string;
-  listId: string;
+  items: PortfolioEntry[];
 }
 
-const { id, title, listId } = Astro.props;
+const { id, title, items } = Astro.props;
 ---
 
-<section id={id} class="section-block" hidden>
-  <h2>{title}</h2>
-  <div id={listId} class="entries"></div>
-</section>
+{items.length > 0 && (
+  <section id={id} class="section-block">
+    <h2>{title}</h2>
+    <div class="entries">
+      {items.map((item) => (
+        <article class="entry">
+          <div class="entry-row">
+            <h3 class="entry-title">
+              {item.titleHref ? (
+                <a href={item.titleHref} target="_blank" rel="noopener noreferrer">
+                  {item.title} <span class="arrow" aria-hidden="true">↗</span>
+                </a>
+              ) : (
+                item.title
+              )}
+            </h3>
+            {(item.meta || item.status) && (
+              <span class="entry-meta">
+                {item.meta}
+                {item.meta && item.status && ' · '}
+                {item.status && <span class={item.statusClass}>{item.status}</span>}
+              </span>
+            )}
+          </div>
+          {item.summary && <p class="entry-summary">{item.summary}</p>}
+          {(item.links.length > 0 || item.moreInfo.length > 0) && (
+            <div class="entry-foot">
+              {item.links.length > 0 && (
+                <div class="entry-links">
+                  {item.links.map((link, i) => (
+                    <>
+                      {i > 0 && <span class="sep" aria-hidden="true">·</span>}
+                      <a
+                        href={link.url}
+                        target={link.external ? '_blank' : undefined}
+                        rel={link.external ? 'noopener noreferrer' : undefined}
+                      >
+                        {link.label} <span class="arrow" aria-hidden="true">↗</span>
+                      </a>
+                    </>
+                  ))}
+                </div>
+              )}
+              {item.moreInfo.length > 0 && (
+                <details class="entry-more">
+                  <summary>more</summary>
+                  <div class="entry-more-body">
+                    {item.moreInfo.map((line) => (
+                      <p>{line}</p>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  </section>
+)}

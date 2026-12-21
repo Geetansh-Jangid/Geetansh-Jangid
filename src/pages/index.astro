@@ -3,23 +3,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Hero from "../components/Hero.astro";
 import SkillsSection from "../components/SkillsSection.astro";
 import EntrySection from "../components/EntrySection.astro";
+import { loadPortfolioData } from "../utils/portfolio";
+
+const { skills, work, experience, goals, education, achievements } = loadPortfolioData();
 ---
 
 <BaseLayout>
   <Hero />
-
-  <noscript>
-    <p class="lede">this portfolio needs javascript to load its content.</p>
-  </noscript>
-
-  <EntrySection id="work" title="work" listId="work-list" />
-  <SkillsSection />
-  <EntrySection id="experience" title="experience" listId="experience-list" />
-  <EntrySection id="goals" title="goals" listId="goals-list" />
-  <EntrySection id="education" title="education" listId="education-list" />
-  <EntrySection id="achievements" title="achievements" listId="achievements-list" />
+  <EntrySection id="work" title="work" items={work} />
+  <SkillsSection skills={skills} />
+  <EntrySection id="experience" title="experience" items={experience} />
+  <EntrySection id="goals" title="goals" items={goals} />
+  <EntrySection id="education" title="education" items={education} />
+  <EntrySection id="achievements" title="achievements" items={achievements} />
 </BaseLayout>
-
-<script>
-  import "../scripts/portfolio.js";
-</script>
